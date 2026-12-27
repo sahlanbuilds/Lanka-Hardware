@@ -1,6 +1,6 @@
 import express from 'express';
 import db from '../db.js';
-import { auth, fail, h, tx, genNo, auditLog, upload, getOpenRegister } from '../utils.js';
+import { auth, fail, h, tx, genNo, auditLog, upload, saveUploadedFile, getOpenRegister } from '../utils.js';
 
 const router = express.Router();
 
@@ -206,7 +206,7 @@ router.post('/expenses', auth('admin', 'manager'), upload.single('receipt'), h(a
   const { category_id, description, amount, method = 'cash', bank_account_id, expense_date } = req.body;
   const amt = Number(amount);
   if (!category_id || !description?.trim() || !(amt > 0)) throw fail('Category, description, and positive amount required');
-  const receiptUrl = req.file ? `/uploads/${req.file.filename}` : null;
+  const receiptUrl = req.file ? await saveUploadedFile(req.file, 'receipts') : null;
 
   const result = await tx(async c => {
     const [r] = await c.query(

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
+import { put } from '@vercel/blob';
 import db from './db.js';
 
 export const SECRET = process.env.JWT_SECRET || 'hardware_pos_secret';
@@ -93,23 +94,51 @@ export const requirePerm = perm => async (req, res, next) => {
   next();
 };
 
-const uploadDir = path.resolve('uploads');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
+// Memory storage avoids any write to Vercel's read-only deployment filesystem (/var/task).
 export const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname || '').toLowerCase();
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`);
-    },
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ok = /\.(png|jpe?g|webp|gif|pdf)$/i.test(file.originalname || '');
     cb(ok ? null : fail('Only image and PDF files are allowed'), ok);
   },
 });
+
+const sanitizeFilename = name =>
+  path.basename(name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+
+/**
+ * Persist an uploaded file from memory buffer:
+ * - On Vercel / when BLOB_READ_WRITE_TOKEN is configured: stores permanently in Vercel Blob.
+ * - In local development without a Blob token: stores in ./uploads (lazy-created on upload only).
+ */
+export const saveUploadedFile = async (file, folder = 'general') => {
+  if (!file || !file.buffer) return null;
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const base = sanitizeFilename(path.basename(file.originalname || 'file', ext));
+  const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1e6)}-${base}${ext}`;
+
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`${folder}/${uniqueName}`, file.buffer, {
+      access: 'public',
+      contentType: file.mimetype || undefined,
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+    });
+    return blob.url;
+  }
+
+  if (process.env.VERCEL) {
+    throw fail(
+      'File storage is not configured on Vercel. Add BLOB_READ_WRITE_TOKEN in Vercel Environment Variables.',
+      500
+    );
+  }
+
+  const uploadDir = path.resolve('uploads');
+  if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+  fs.writeFileSync(path.join(uploadDir, uniqueName), file.buffer);
+  return `/uploads/${uniqueName}`;
+};
 
 export const getOpenRegister = async (c, userId) => {
   const [[reg]] = await c.query(

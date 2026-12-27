@@ -1,7 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import db from '../db.js';
-import { auth, fail, h, auditLog, upload } from '../utils.js';
+import { auth, fail, h, auditLog, upload, saveUploadedFile } from '../utils.js';
 
 const router = express.Router();
 
@@ -87,7 +87,7 @@ router.put('/settings', auth('admin'), h(async (req, res) => {
 
 router.post('/settings/logo', auth('admin'), upload.single('logo'), h(async (req, res) => {
   if (!req.file) throw fail('No image uploaded');
-  const url = `/uploads/${req.file.filename}`;
+  const url = await saveUploadedFile(req.file, 'branding');
   await db.query(
     `INSERT INTO settings (setting_key, setting_value) VALUES ('business_logo', ?)
      ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)`,

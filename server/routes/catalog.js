@@ -1,6 +1,6 @@
 import express from 'express';
 import db from '../db.js';
-import { auth, fail, h, tx, auditLog, recordStockMovement, upload, genNo } from '../utils.js';
+import { auth, fail, h, tx, auditLog, recordStockMovement, upload, saveUploadedFile, genNo } from '../utils.js';
 
 const router = express.Router();
 
@@ -150,7 +150,7 @@ router.post('/products', auth('admin', 'manager', 'storekeeper'), upload.single(
   if (!b.sku?.trim() || !b.name?.trim() || !b.category_id) throw fail('SKU, name, and category are required');
   const stock = Number(b.stock) || 0;
   const barcode = b.barcode?.trim() || `890${Date.now().toString().slice(-9)}`;
-  const imageUrl = req.file ? `/uploads/${req.file.filename}` : b.image_url || null;
+  const imageUrl = req.file ? await saveUploadedFile(req.file, 'products') : b.image_url || null;
 
   const id = await tx(async c => {
     const [r] = await c.query(`
@@ -187,7 +187,7 @@ router.put('/products/:id', auth('admin', 'manager', 'storekeeper'), upload.sing
   const b = req.body;
   const [[existing]] = await db.query(`SELECT * FROM products WHERE id=?`, [req.params.id]);
   if (!existing) throw fail('Product not found', 404);
-  const imageUrl = req.file ? `/uploads/${req.file.filename}` : (b.image_url !== undefined ? b.image_url : existing.image_url);
+  const imageUrl = req.file ? await saveUploadedFile(req.file, 'products') : (b.image_url !== undefined ? b.image_url : existing.image_url);
 
   await db.query(`
     UPDATE products SET sku=?, barcode=?, name=?, category_id=?, subcategory_id=?, brand_id=?, description=?,
