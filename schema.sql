@@ -1,0 +1,19 @@
+CREATE DATABASE IF NOT EXISTS hardware_pos; USE hardware_pos;
+CREATE TABLE users(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) NOT NULL,username VARCHAR(40) UNIQUE NOT NULL,password_hash VARCHAR(100) NOT NULL,role ENUM('admin','cashier') NOT NULL);
+CREATE TABLE categories(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80) UNIQUE NOT NULL);
+CREATE TABLE suppliers(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(100) NOT NULL,phone VARCHAR(20));
+CREATE TABLE customers(id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(100) NOT NULL,phone VARCHAR(20));
+CREATE TABLE products(id INT AUTO_INCREMENT PRIMARY KEY,sku VARCHAR(40) UNIQUE NOT NULL,name VARCHAR(120) NOT NULL,category_id INT NOT NULL,unit VARCHAR(15) NOT NULL,
+ cost DECIMAL(12,2) NOT NULL,price DECIMAL(12,2) NOT NULL,stock DECIMAL(12,2) NOT NULL DEFAULT 0,reorder_level DECIMAL(12,2) NOT NULL DEFAULT 5,FOREIGN KEY(category_id) REFERENCES categories(id));
+CREATE TABLE sales(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT NOT NULL,customer_id INT NULL,discount DECIMAL(12,2) NOT NULL DEFAULT 0,total DECIMAL(12,2) NOT NULL DEFAULT 0,paid DECIMAL(12,2) NOT NULL DEFAULT 0,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id),FOREIGN KEY(customer_id) REFERENCES customers(id));
+CREATE TABLE sale_items(id INT AUTO_INCREMENT PRIMARY KEY,sale_id INT NOT NULL,product_id INT NOT NULL,qty DECIMAL(12,2) NOT NULL,price DECIMAL(12,2) NOT NULL,cost DECIMAL(12,2) NOT NULL,
+ FOREIGN KEY(sale_id) REFERENCES sales(id),FOREIGN KEY(product_id) REFERENCES products(id));
+CREATE TABLE purchases(id INT AUTO_INCREMENT PRIMARY KEY,supplier_id INT NOT NULL,product_id INT NOT NULL,qty DECIMAL(12,2) NOT NULL,cost DECIMAL(12,2) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(supplier_id) REFERENCES suppliers(id),FOREIGN KEY(product_id) REFERENCES products(id));
+
+INSERT INTO categories(name) VALUES('Cement'),('Paint'),('Electrical'),('Plumbing'),('Tools'),('Building materials');
+INSERT INTO suppliers(name,phone) VALUES('Sample Supplier','0110000000');
+INSERT INTO products(sku,name,category_id,unit,cost,price,stock) VALUES
+('CEM-50','Cement 50kg',1,'bag',2000,2300,100),('PNT-4L','Emulsion paint 4L',2,'can',4200,5100,30),('WIR-25','Wire 2.5mm',3,'m',140,185,500),
+('PVC-20','PVC pipe 20mm',4,'length',380,480,80),('HAM-01','Claw hammer',5,'pcs',900,1250,20),('SND-01','River sand',6,'cube',18000,22000,8);
