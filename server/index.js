@@ -24,6 +24,7 @@ if (!process.env.VERCEL) {
   app.use('/uploads', express.static(path.resolve('uploads')));
 }
 
+app.get('/', (req, res) => res.json({ status: 'ok', service: 'Lanka Hardware ERP API', health: '/api/health' }));
 app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 
 app.use('/api', authRoutes);

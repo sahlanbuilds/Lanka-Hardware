@@ -4,10 +4,12 @@ export const getToken = () => sessionStorage.getItem('hw_token') || localStorage
 export const setToken = t => { sessionStorage.setItem('hw_token', t); };
 export const clearToken = () => { sessionStorage.removeItem('hw_token'); localStorage.removeItem('hw_token'); };
 
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 export const api = async (path, method = 'GET', body = null, isForm = false) => {
   const headers = { Authorization: `Bearer ${getToken()}` };
   if (!isForm && body !== null) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`/api/${path.replace(/^\//, '')}`, {
+  const res = await fetch(`${API_BASE}/api/${path.replace(/^\//, '')}`, {
     method,
     headers,
     body: body === null ? undefined : (isForm ? body : JSON.stringify(body)),
